@@ -74,7 +74,6 @@ document.querySelectorAll('.filter').forEach(btn=>btn.addEventListener('click',(
  const f=btn.dataset.filter;
  document.querySelectorAll('.product').forEach(card=>{card.style.display=(f==='all'||card.dataset.type.split(' ').includes(f))?'block':'none'});
 }));
-</script>
 
 <canvas id="space-world"></canvas>
 
@@ -95,151 +94,96 @@ header, main, footer {
 </style>
 
 <script>
-(() => {
-  const canvas = document.getElementById("space-world");
-  const ctx = canvas.getContext("2d");
+const canvas = document.getElementById("space-world");
+const ctx = canvas.getContext("2d");
 
-  let w, h, stars = [], particles = [];
-  let mouse = { x: 0, y: 0 };
-  let target = { x: 0, y: 0 };
-  let tick = 0;
+let w, h;
+let mouse = { x: -1000, y: -1000 };
+let stars = [];
+let particles = [];
 
-  const random = (min, max) =>
-    Math.random() * (max - min) + min;
+function resize() {
+  w = canvas.width = innerWidth;
+  h = canvas.height = innerHeight;
 
-  function resize() {
-    w = canvas.width = innerWidth;
-    h = canvas.height = innerHeight;
+  stars = Array.from({length: 220}, () => ({
+    x: Math.random() * w,
+    y: Math.random() * h,
+    size: Math.random() * 2 + .3,
+    speed: Math.random() * .7 + .2
+  }));
+}
 
-    const dpr = Math.min(devicePixelRatio || 1, 2);
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
-    canvas.style.width = w + "px";
-    canvas.style.height = h + "px";
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+resize();
+window.addEventListener("resize", resize);
 
-    stars = Array.from({ length: 260 }, () => ({
-      x: random(-w, w),
-      y: random(-h, h),
-      z: random(0.2, 1),
-      size: random(.4, 1.8)
-    }));
+window.addEventListener("pointermove", e => {
+  mouse.x = e.clientX;
+  mouse.y = e.clientY;
+
+  for (let i = 0; i < 5; i++) {
+    particles.push({
+      x: mouse.x,
+      y: mouse.y,
+      vx: (Math.random() - .5) * 3,
+      vy: (Math.random() - .5) * 3,
+      life: 1,
+      size: Math.random() * 3 + 1
+    });
   }
+});
 
-  window.addEventListener("resize", resize);
-  resize();
+function animate() {
+  ctx.clearRect(0, 0, w, h);
 
-  window.addEventListener("pointermove", e => {
-    target.x = (e.clientX / w - .5) * 2;
-    target.y = (e.clientY / h - .5) * 2;
+  // Moving stars
+  stars.forEach(s => {
+    let dx = s.x - mouse.x;
+    let dy = s.y - mouse.y;
+    let distance = Math.sqrt(dx*dx + dy*dy);
 
-    for (let i = 0; i < 3; i++) {
-      particles.push({
-        x: e.clientX,
-        y: e.clientY,
-        vx: random(-2, 2),
-        vy: random(-2, 2),
-        life: 1,
-        size: random(1, 3),
-        color: Math.random() > .5 ? "#ff7a18" : "#68cfff"
-      });
+    if (distance < 130 && distance > 0) {
+      s.x += dx / distance * 2;
+      s.y += dy / distance * 2;
     }
+
+    s.y += s.speed;
+    s.x -= .15;
+
+    if (s.y > h) s.y = 0;
+    if (s.x < 0) s.x = w;
+
+    ctx.fillStyle = "rgba(180,210,255,.8)";
+    ctx.shadowBlur = 8;
+    ctx.shadowColor = "#4db8ff";
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+    ctx.fill();
   });
 
-  window.addEventListener("click", e => {
-    for (let i = 0; i < 35; i++) {
-      const a = random(0, Math.PI * 2);
-      const speed = random(1, 5);
-      particles.push({
-        x: e.clientX,
-        y: e.clientY,
-        vx: Math.cos(a) * speed,
-        vy: Math.sin(a) * speed,
-        life: 1,
-        size: random(1, 4),
-        color: Math.random() > .5 ? "#ff7a18" : "#9b75ff"
-      });
-    }
+  // Mouse particles
+  particles.forEach((p, i) => {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life -= .018;
+
+    ctx.fillStyle = `rgba(255,130,40,${p.life})`;
+    ctx.shadowBlur = 18;
+    ctx.shadowColor = "#ff6600";
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (p.life <= 0) particles.splice(i, 1);
   });
 
-  function nebula(x, y, radius, color) {
-    const gradient = ctx.createRadialGradient(
-      x, y, 0, x, y, radius
-    );
-    gradient.addColorStop(0, color);
-    gradient.addColorStop(1, "transparent");
-    ctx.fillStyle = gradient;
-    ctx.fillRect(x-radius, y-radius, radius*2, radius*2);
-  }
+  ctx.shadowBlur = 0;
+  requestAnimationFrame(animate);
+}
 
-  function animate() {
-    tick += .004;
-    mouse.x += (target.x - mouse.x) * .04;
-    mouse.y += (target.y - mouse.y) * .04;
+animate();
+</script>
 
-    ctx.clearRect(0, 0, w, h);
-
-    // Colorful nebula clouds
-    ctx.globalCompositeOperation = "screen";
-    nebula(w*.25 + mouse.x*35, h*.35 + mouse.y*30,
-      w*.38, "rgba(70,30,180,.20)");
-    nebula(w*.78 - mouse.x*40, h*.65 - mouse.y*25,
-      w*.35, "rgba(0,120,255,.13)");
-    nebula(w*.55, h*.25,
-      w*.27, "rgba(255,80,10,.10)");
-
-    // 3D star movement
-    ctx.globalCompositeOperation = "lighter";
-
-    stars.forEach(s => {
-      const depth = 1 / s.z;
-      const x = w/2 + (s.x - mouse.x*100*s.z) / depth;
-      const y = h/2 + (s.y - mouse.y*100*s.z) / depth;
-
-      const sx = x + Math.sin(tick + s.z*5) * .3;
-      const sy = y + tick*15*s.z;
-
-      if (sx < 0 || sx > w || sy > h) {
-        s.x = random(-w, w);
-        s.y = random(-h, h);
-      }
-
-      ctx.beginPath();
-      ctx.fillStyle = `rgba(180,210,255,${1-s.z*.5})`;
-      ctx.shadowBlur = 8;
-      ctx.shadowColor = "#65aaff";
-      ctx.arc(sx, sy % h, s.size / s.z, 0, Math.PI*2);
-      ctx.fill();
-    });
-
-    // Mouse particles
-    particles.forEach((p, i) => {
-      p.x += p.vx;
-      p.y += p.vy;
-      p.vx *= .98;
-      p.vy *= .98;
-      p.life -= .018;
-
-      ctx.beginPath();
-      ctx.globalAlpha = Math.max(0, p.life);
-      ctx.fillStyle = p.color;
-      ctx.shadowBlur = 18;
-      ctx.shadowColor = p.color;
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
-      ctx.fill();
-
-      if (p.life <= 0) particles.splice(i, 1);
-    });
-
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = "source-over";
-    ctx.shadowBlur = 0;
-
-    requestAnimationFrame(animate);
-  }
-
-  animate();
-})();
 </script>
 
 </body></html>
