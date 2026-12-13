@@ -76,64 +76,100 @@ document.querySelectorAll('.filter').forEach(btn=>btn.addEventListener('click',(
 }));
 </script>
 
+<canvas id="galaxy-bg"></canvas>
+
 <style>
-body, a, button {
-  cursor: none !important;
-}
-
-#cosmic-cursor {
+#galaxy-bg {
   position: fixed;
-  left: 0;
-  top: 0;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #ff7b00;
-  box-shadow: 0 0 12px #ff7b00,
-              0 0 25px #ff4500,
-              0 0 40px #ff7b00;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
   pointer-events: none;
-  z-index: 100000;
-  transform: translate(-50%, -50%);
-}
-
-.cosmic-star {
-  position: fixed;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #63d9ff;
-  box-shadow: 0 0 12px #63d9ff;
-  pointer-events: none;
-  z-index: 99999;
-  animation: starFade .7s linear forwards;
-}
-
-@keyframes starFade {
-  to {
-    opacity: 0;
-    transform: scale(0) translateY(20px);
-  }
+  background: radial-gradient(
+    ellipse at center,
+    #211044 0%,
+    #090516 55%,
+    #020208 100%
+  );
 }
 </style>
 
-<div id="cosmic-cursor"></div>
-
 <script>
-const cursor = document.getElementById("cosmic-cursor");
+const canvas = document.getElementById("galaxy-bg");
+const ctx = canvas.getContext("2d");
 
-document.addEventListener("pointermove", e => {
-  cursor.style.left = e.clientX + "px";
-  cursor.style.top = e.clientY + "px";
+let stars = [];
+let w, h;
+let mouse = { x: 0, y: 0 };
 
-  const star = document.createElement("div");
-  star.className = "cosmic-star";
-  star.style.left = e.clientX + "px";
-  star.style.top = e.clientY + "px";
-  document.body.appendChild(star);
+function resize() {
+  w = canvas.width = window.innerWidth;
+  h = canvas.height = window.innerHeight;
+  stars = [];
 
-  setTimeout(() => star.remove(), 700);
+  for (let i = 0; i < 220; i++) {
+    stars.push({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      size: Math.random() * 1.8 + 0.3,
+      speed: Math.random() * 0.45 + 0.1,
+      alpha: Math.random()
+    });
+  }
+}
+
+window.addEventListener("resize", resize);
+
+window.addEventListener("mousemove", e => {
+  mouse.x = (e.clientX / w - 0.5) * 15;
+  mouse.y = (e.clientY / h - 0.5) * 15;
 });
+
+function animate() {
+  ctx.clearRect(0, 0, w, h);
+
+  // Purple galaxy glow
+  const glow = ctx.createRadialGradient(
+    w * 0.5, h * 0.5, 0,
+    w * 0.5, h * 0.5, Math.max(w, h) * 0.7
+  );
+
+  glow.addColorStop(0, "rgba(100,40,180,0.16)");
+  glow.addColorStop(0.5, "rgba(40,20,100,0.08)");
+  glow.addColorStop(1, "rgba(0,0,0,0)");
+
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
+
+  stars.forEach(star => {
+    star.y += star.speed;
+    if (star.y > h) {
+      star.y = 0;
+      star.x = Math.random() * w;
+    }
+
+    star.alpha += (Math.random() - 0.5) * 0.04;
+    star.alpha = Math.max(0.2, Math.min(1, star.alpha));
+
+    ctx.beginPath();
+    ctx.arc(
+      star.x + mouse.x,
+      star.y + mouse.y,
+      star.size,
+      0,
+      Math.PI * 2
+    );
+
+    ctx.fillStyle = `rgba(220,200,255,${star.alpha})`;
+    ctx.fill();
+  });
+
+  requestAnimationFrame(animate);
+}
+
+resize();
+animate();
 </script>
 
 </body></html>
